@@ -1,0 +1,2 @@
+description: Use this package when an OAuth 2.0 client finds an authorization server from its issuer, or a server publishes its metadata: the metadata document of RFC 8414, its well-known location, and the check that the document is from the issuer asked.
+class: standard
