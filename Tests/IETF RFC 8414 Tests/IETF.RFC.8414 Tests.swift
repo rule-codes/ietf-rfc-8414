@@ -20,6 +20,7 @@ extension `IETF.RFC.8414 Tests` {
         #expect(metadata.tokenEndpoint?.value == "https://server.example.com/token")
         #expect(metadata.responseTypes == ["code", "code token"])
         #expect(metadata.scopes.count == 6)
+        #expect(metadata.scopes.first?.description == "openid")
         #expect(metadata.supportedTokenEndpointAuthMethods == ["client_secret_basic", "private_key_jwt"])
     }
 
@@ -30,6 +31,7 @@ extension `IETF.RFC.8414 Tests` {
             authorizationEndpoint: Self.uri("https://server.example.com/authorize"),
             tokenEndpoint: Self.uri("https://server.example.com/token"),
             registrationEndpoint: Self.uri("https://server.example.com/register"),
+            scopes: [.init("openid"), .init("offline_access")],
             responseTypes: ["code"],
             grantTypes: ["authorization_code"],
             tokenEndpointAuthMethods: ["none"],
@@ -88,5 +90,14 @@ extension `IETF.RFC.8414 Tests` {
             try IETF.RFC.`8414`.Metadata(decoding: Array(Self.example.utf8), from: Self.uri("https://other.example.com"))
         }
         #expect(try IETF.RFC.`8414`.Metadata(decoding: Array(Self.example.utf8), from: Self.uri("https://server.example.com")).issuer.value == "https://server.example.com")
+    }
+
+    @Test
+    func `2 a scope that is not a scope token is refused`() {
+        #expect(throws: IETF.RFC.`8414`.Error.invalidParameter("scopes_supported", reason: "must hold scope tokens of RFC 6749 section 3.3")) {
+            try IETF.RFC.`8414`.Metadata(
+                decoding: Array(#"{"issuer":"https://server.example.com","response_types_supported":["code"],"scopes_supported":["read write"]}"#.utf8)
+            )
+        }
     }
 }

@@ -10,7 +10,7 @@ extension IETF.RFC.`8414` {
         public let registrationEndpoint: IETF.RFC.`3986`.URI?
         public let revocationEndpoint: IETF.RFC.`3986`.URI?
         public let introspectionEndpoint: IETF.RFC.`3986`.URI?
-        public let scopes: [String]
+        public let scopes: [IETF.RFC.`6749`.Scope.Token]
         public let responseTypes: [String]
         public let responseModes: [String]?
         public let grantTypes: [String]?
@@ -25,7 +25,7 @@ extension IETF.RFC.`8414` {
             registrationEndpoint: IETF.RFC.`3986`.URI? = nil,
             revocationEndpoint: IETF.RFC.`3986`.URI? = nil,
             introspectionEndpoint: IETF.RFC.`3986`.URI? = nil,
-            scopes: [String] = [],
+            scopes: [IETF.RFC.`6749`.Scope.Token] = [],
             responseTypes: [String],
             responseModes: [String]? = nil,
             grantTypes: [String]? = nil,
@@ -79,7 +79,7 @@ extension IETF.RFC.`8414`.Metadata {
         Self.put(&object, "token_endpoint", tokenEndpoint)
         Self.put(&object, "jwks_uri", jwks)
         Self.put(&object, "registration_endpoint", registrationEndpoint)
-        if !scopes.isEmpty { object["scopes_supported"] = Self.array(scopes) }
+        if !scopes.isEmpty { object["scopes_supported"] = Self.array(scopes.map(\.description)) }
         object["response_types_supported"] = Self.array(responseTypes)
         if let responseModes { object["response_modes_supported"] = Self.array(responseModes) }
         if let grantTypes { object["grant_types_supported"] = Self.array(grantTypes) }
@@ -107,7 +107,7 @@ extension IETF.RFC.`8414`.Metadata {
             registrationEndpoint: Self.uri(object, "registration_endpoint"),
             revocationEndpoint: Self.uri(object, "revocation_endpoint"),
             introspectionEndpoint: Self.uri(object, "introspection_endpoint"),
-            scopes: Self.strings(object, "scopes_supported") ?? [],
+            scopes: Self.scopes(object, "scopes_supported"),
             responseTypes: responseTypes,
             responseModes: Self.strings(object, "response_modes_supported"),
             grantTypes: Self.strings(object, "grant_types_supported"),
@@ -157,6 +157,16 @@ extension IETF.RFC.`8414`.Metadata {
         guard let value = object[name], !value.isNull else { return nil }
         guard let string = value.string else { throw .invalidParameter(name, reason: "must be a JSON string") }
         return string
+    }
+
+    static func scopes(_ object: IETF.RFC.`8259`.Object, _ name: String) throws(IETF.RFC.`8414`.Error) -> [IETF.RFC.`6749`.Scope.Token] {
+        try (strings(object, name) ?? []).map { text throws(IETF.RFC.`8414`.Error) in
+            do throws(IETF.RFC.`6749`.Error) {
+                return try IETF.RFC.`6749`.Scope.Token(text)
+            } catch {
+                throw .invalidParameter(name, reason: "must hold scope tokens of RFC 6749 section 3.3")
+            }
+        }
     }
 
     static func strings(_ object: IETF.RFC.`8259`.Object, _ name: String) throws(IETF.RFC.`8414`.Error) -> [String]? {

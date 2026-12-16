@@ -34,4 +34,5 @@ Class: standard.
 - The issuer is an https URL with no query and no fragment (section 2).
 - `issuer` and `response_types_supported` are required. An omitted `response_modes_supported`, `grant_types_supported` or `token_endpoint_auth_methods_supported` means the RFC's default: `query` and `fragment`; `authorization_code` and `implicit`; `client_secret_basic`.
 - The metadata lives at the issuer's host, then `/.well-known/oauth-authorization-server`, then the issuer's path without a terminating `/` (section 3).
+- Each `scopes_supported` value is an RFC 6749 scope token: printable ASCII without space, `"` and `\`. Any other value is refused as `invalidParameter`.
 - Metadata whose issuer is not the one it was fetched for is refused (section 3.3).
