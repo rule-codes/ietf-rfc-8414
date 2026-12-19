@@ -4,33 +4,23 @@ extension IETF.RFC.`8414` {
     // UNFROZEN: holds a subset of the RFC 8414 metadata parameters; more will be added
     public struct Metadata: Hashable, Sendable {
         public let issuer: IETF.RFC.`3986`.URI
-        public let authorizationEndpoint: IETF.RFC.`3986`.URI?
-        public let tokenEndpoint: IETF.RFC.`3986`.URI?
+        public let endpoint: Endpoint
         public let jwks: IETF.RFC.`3986`.URI?
-        public let registrationEndpoint: IETF.RFC.`3986`.URI?
-        public let revocationEndpoint: IETF.RFC.`3986`.URI?
-        public let introspectionEndpoint: IETF.RFC.`3986`.URI?
         public let scopes: [IETF.RFC.`6749`.Scope.Token]
-        public let responseTypes: [String]
-        public let responseModes: [String]?
-        public let grantTypes: [String]?
-        public let tokenEndpointAuthMethods: [String]?
-        public let codeChallengeMethods: [String]
+        public let response: Response
+        public let grants: [String]?
+        public let authentication: [String]?
+        public let challenge: [String]
 
         public init(
             issuer: IETF.RFC.`3986`.URI,
-            authorizationEndpoint: IETF.RFC.`3986`.URI? = nil,
-            tokenEndpoint: IETF.RFC.`3986`.URI? = nil,
+            endpoint: Endpoint = Endpoint(),
             jwks: IETF.RFC.`3986`.URI? = nil,
-            registrationEndpoint: IETF.RFC.`3986`.URI? = nil,
-            revocationEndpoint: IETF.RFC.`3986`.URI? = nil,
-            introspectionEndpoint: IETF.RFC.`3986`.URI? = nil,
             scopes: [IETF.RFC.`6749`.Scope.Token] = [],
-            responseTypes: [String],
-            responseModes: [String]? = nil,
-            grantTypes: [String]? = nil,
-            tokenEndpointAuthMethods: [String]? = nil,
-            codeChallengeMethods: [String] = []
+            response: Response,
+            grants: [String]? = nil,
+            authentication: [String]? = nil,
+            challenge: [String] = []
         ) throws(IETF.RFC.`8414`.Error) {
             guard issuer.scheme?.value.lowercased() == "https" else {
                 throw .invalidParameter("issuer", reason: "must use the https scheme")
@@ -42,51 +32,42 @@ extension IETF.RFC.`8414` {
                 throw .invalidParameter("jwks_uri", reason: "must use the https scheme")
             }
             self.issuer = issuer
-            self.authorizationEndpoint = authorizationEndpoint
-            self.tokenEndpoint = tokenEndpoint
+            self.endpoint = endpoint
             self.jwks = jwks
-            self.registrationEndpoint = registrationEndpoint
-            self.revocationEndpoint = revocationEndpoint
-            self.introspectionEndpoint = introspectionEndpoint
             self.scopes = scopes
-            self.responseTypes = responseTypes
-            self.responseModes = responseModes
-            self.grantTypes = grantTypes
-            self.tokenEndpointAuthMethods = tokenEndpointAuthMethods
-            self.codeChallengeMethods = codeChallengeMethods
+            self.response = response
+            self.grants = grants
+            self.authentication = authentication
+            self.challenge = challenge
         }
     }
 }
 
 extension IETF.RFC.`8414`.Metadata {
-    public static let defaultResponseModes = ["query", "fragment"]
-
-    public static let defaultGrantTypes = ["authorization_code", "implicit"]
-
-    public static let defaultTokenEndpointAuthMethods = ["client_secret_basic"]
-
-    public var supportedResponseModes: [String] { responseModes ?? Self.defaultResponseModes }
-
-    public var supportedGrantTypes: [String] { grantTypes ?? Self.defaultGrantTypes }
-
-    public var supportedTokenEndpointAuthMethods: [String] { tokenEndpointAuthMethods ?? Self.defaultTokenEndpointAuthMethods }
+    public var supported: Supported {
+        Supported(
+            modes: response.modes ?? Supported.default.modes,
+            grants: grants ?? Supported.default.grants,
+            methods: authentication ?? Supported.default.methods
+        )
+    }
 }
 
 extension IETF.RFC.`8414`.Metadata {
     public var json: IETF.RFC.`8259`.Object {
         var object: IETF.RFC.`8259`.Object = ["issuer": .string(issuer.value)]
-        Self.put(&object, "authorization_endpoint", authorizationEndpoint)
-        Self.put(&object, "token_endpoint", tokenEndpoint)
+        Self.put(&object, "authorization_endpoint", endpoint.authorization)
+        Self.put(&object, "token_endpoint", endpoint.token)
         Self.put(&object, "jwks_uri", jwks)
-        Self.put(&object, "registration_endpoint", registrationEndpoint)
+        Self.put(&object, "registration_endpoint", endpoint.registration)
         if !scopes.isEmpty { object["scopes_supported"] = Self.array(scopes.map(\.description)) }
-        object["response_types_supported"] = Self.array(responseTypes)
-        if let responseModes { object["response_modes_supported"] = Self.array(responseModes) }
-        if let grantTypes { object["grant_types_supported"] = Self.array(grantTypes) }
-        if let tokenEndpointAuthMethods { object["token_endpoint_auth_methods_supported"] = Self.array(tokenEndpointAuthMethods) }
-        Self.put(&object, "revocation_endpoint", revocationEndpoint)
-        Self.put(&object, "introspection_endpoint", introspectionEndpoint)
-        if !codeChallengeMethods.isEmpty { object["code_challenge_methods_supported"] = Self.array(codeChallengeMethods) }
+        object["response_types_supported"] = Self.array(response.types)
+        if let modes = response.modes { object["response_modes_supported"] = Self.array(modes) }
+        if let grants { object["grant_types_supported"] = Self.array(grants) }
+        if let authentication { object["token_endpoint_auth_methods_supported"] = Self.array(authentication) }
+        Self.put(&object, "revocation_endpoint", endpoint.revocation)
+        Self.put(&object, "introspection_endpoint", endpoint.introspection)
+        if !challenge.isEmpty { object["code_challenge_methods_supported"] = Self.array(challenge) }
         return object
     }
 
@@ -96,23 +77,24 @@ extension IETF.RFC.`8414`.Metadata {
 
     public init(json object: IETF.RFC.`8259`.Object) throws(IETF.RFC.`8414`.Error) {
         guard let issuer = try Self.string(object, "issuer") else { throw .missingParameter("issuer") }
-        guard let responseTypes = try Self.strings(object, "response_types_supported") else {
+        guard let types = try Self.strings(object, "response_types_supported") else {
             throw .missingParameter("response_types_supported")
         }
         try self.init(
             issuer: Self.uri(issuer, "issuer"),
-            authorizationEndpoint: Self.uri(object, "authorization_endpoint"),
-            tokenEndpoint: Self.uri(object, "token_endpoint"),
+            endpoint: Endpoint(
+                authorization: Self.uri(object, "authorization_endpoint"),
+                token: Self.uri(object, "token_endpoint"),
+                registration: Self.uri(object, "registration_endpoint"),
+                revocation: Self.uri(object, "revocation_endpoint"),
+                introspection: Self.uri(object, "introspection_endpoint")
+            ),
             jwks: Self.uri(object, "jwks_uri"),
-            registrationEndpoint: Self.uri(object, "registration_endpoint"),
-            revocationEndpoint: Self.uri(object, "revocation_endpoint"),
-            introspectionEndpoint: Self.uri(object, "introspection_endpoint"),
             scopes: Self.scopes(object, "scopes_supported"),
-            responseTypes: responseTypes,
-            responseModes: Self.strings(object, "response_modes_supported"),
-            grantTypes: Self.strings(object, "grant_types_supported"),
-            tokenEndpointAuthMethods: Self.strings(object, "token_endpoint_auth_methods_supported"),
-            codeChallengeMethods: Self.strings(object, "code_challenge_methods_supported") ?? []
+            response: Response(types: types, modes: Self.strings(object, "response_modes_supported")),
+            grants: Self.strings(object, "grant_types_supported"),
+            authentication: Self.strings(object, "token_endpoint_auth_methods_supported"),
+            challenge: Self.strings(object, "code_challenge_methods_supported") ?? []
         )
     }
 

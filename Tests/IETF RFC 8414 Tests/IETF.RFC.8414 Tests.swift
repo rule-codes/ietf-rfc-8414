@@ -17,35 +17,37 @@ extension `IETF.RFC.8414 Tests` {
     func `3.2 the example response reads`() throws {
         let metadata = try IETF.RFC.`8414`.Metadata(decoding: Array(Self.example.utf8))
         #expect(metadata.issuer.value == "https://server.example.com")
-        #expect(metadata.tokenEndpoint?.value == "https://server.example.com/token")
-        #expect(metadata.responseTypes == ["code", "code token"])
+        #expect(metadata.endpoint.token?.value == "https://server.example.com/token")
+        #expect(metadata.response.types == ["code", "code token"])
         #expect(metadata.scopes.count == 6)
         #expect(metadata.scopes.first?.description == "openid")
-        #expect(metadata.supportedTokenEndpointAuthMethods == ["client_secret_basic", "private_key_jwt"])
+        #expect(metadata.supported.methods == ["client_secret_basic", "private_key_jwt"])
     }
 
     @Test
     func `2 metadata reads back to an equal value`() throws {
         let metadata = try IETF.RFC.`8414`.Metadata(
             issuer: Self.uri("https://server.example.com"),
-            authorizationEndpoint: Self.uri("https://server.example.com/authorize"),
-            tokenEndpoint: Self.uri("https://server.example.com/token"),
-            registrationEndpoint: Self.uri("https://server.example.com/register"),
+            endpoint: .init(
+                authorization: Self.uri("https://server.example.com/authorize"),
+                token: Self.uri("https://server.example.com/token"),
+                registration: Self.uri("https://server.example.com/register")
+            ),
             scopes: [.init("openid"), .init("offline_access")],
-            responseTypes: ["code"],
-            grantTypes: ["authorization_code"],
-            tokenEndpointAuthMethods: ["none"],
-            codeChallengeMethods: ["S256"]
+            response: .init(types: ["code"]),
+            grants: ["authorization_code"],
+            authentication: ["none"],
+            challenge: ["S256"]
         )
         #expect(try IETF.RFC.`8414`.Metadata(decoding: metadata.encoded()) == metadata)
     }
 
     @Test
     func `2 omitted lists take the RFC's defaults`() throws {
-        let metadata = try IETF.RFC.`8414`.Metadata(issuer: Self.uri("https://server.example.com"), responseTypes: ["code"])
-        #expect(metadata.supportedResponseModes == ["query", "fragment"])
-        #expect(metadata.supportedGrantTypes == ["authorization_code", "implicit"])
-        #expect(metadata.supportedTokenEndpointAuthMethods == ["client_secret_basic"])
+        let metadata = try IETF.RFC.`8414`.Metadata(issuer: Self.uri("https://server.example.com"), response: .init(types: ["code"]))
+        #expect(metadata.supported.modes == ["query", "fragment"])
+        #expect(metadata.supported.grants == ["authorization_code", "implicit"])
+        #expect(metadata.supported.methods == ["client_secret_basic"])
     }
 
     @Test
@@ -61,13 +63,13 @@ extension `IETF.RFC.8414 Tests` {
     @Test
     func `2 the issuer is https with no query or fragment`() {
         #expect(throws: IETF.RFC.`8414`.Error.self) {
-            try IETF.RFC.`8414`.Metadata(issuer: Self.uri("http://server.example.com"), responseTypes: ["code"])
+            try IETF.RFC.`8414`.Metadata(issuer: Self.uri("http://server.example.com"), response: .init(types: ["code"]))
         }
         #expect(throws: IETF.RFC.`8414`.Error.self) {
-            try IETF.RFC.`8414`.Metadata(issuer: Self.uri("https://server.example.com?x=1"), responseTypes: ["code"])
+            try IETF.RFC.`8414`.Metadata(issuer: Self.uri("https://server.example.com?x=1"), response: .init(types: ["code"]))
         }
         #expect(throws: IETF.RFC.`8414`.Error.self) {
-            try IETF.RFC.`8414`.Metadata(issuer: Self.uri("https://server.example.com#x"), responseTypes: ["code"])
+            try IETF.RFC.`8414`.Metadata(issuer: Self.uri("https://server.example.com#x"), response: .init(types: ["code"]))
         }
     }
 
