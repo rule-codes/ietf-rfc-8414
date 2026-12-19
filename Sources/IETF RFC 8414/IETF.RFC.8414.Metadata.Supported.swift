@@ -1,22 +1,13 @@
 extension IETF.RFC.`8414`.Metadata {
-    public struct Supported: Hashable, Sendable {
-        public let modes: [String]
-        public let grants: [String]
-        public let methods: [String]
-
-        public init(modes: [String], grants: [String], methods: [String]) {
-            self.modes = modes
-            self.grants = grants
-            self.methods = methods
-        }
+    public struct Supported: Sendable {
+        let metadata: IETF.RFC.`8414`.Metadata
     }
 }
 
 extension IETF.RFC.`8414`.Metadata.Supported {
+    public var modes: IETF.RFC.`8414`.Metadata.List { metadata.list(.modes) ?? .init(default: .modes) }
 
-    public static let `default` = Self(
-        modes: ["query", "fragment"],
-        grants: ["authorization_code", "implicit"],
-        methods: ["client_secret_basic"]
-    )
+    public var grants: IETF.RFC.`8414`.Metadata.List { metadata.list(.grants) ?? .init(default: .grants) }
+
+    public var methods: IETF.RFC.`8414`.Metadata.List { metadata.list(.authentication) ?? .init(default: .methods) }
 }

@@ -28,6 +28,13 @@ Class: standard.
 - `IETF.RFC.8414` (enum)
 - `IETF.RFC.8414.Error` (enum)
 - `IETF.RFC.8414.Metadata` (struct)
+- `IETF.RFC.8414.Metadata.Endpoint` (struct)
+- `IETF.RFC.8414.Metadata.Endpoint.Values` (struct)
+- `IETF.RFC.8414.Metadata.List` (struct)
+- `IETF.RFC.8414.Metadata.List.Iterator` (struct)
+- `IETF.RFC.8414.Metadata.Response` (struct)
+- `IETF.RFC.8414.Metadata.Response.Values` (struct)
+- `IETF.RFC.8414.Metadata.Supported` (struct)
 
 ## Laws
 
@@ -36,3 +43,5 @@ Class: standard.
 - The metadata lives at the issuer's host, then `/.well-known/oauth-authorization-server`, then the issuer's path without a terminating `/` (section 3).
 - Each `scopes_supported` value is an RFC 6749 scope token: printable ASCII without space, `"` and `\`. Any other value is refused as `invalidParameter`.
 - Metadata whose issuer is not the one it was fetched for is refused (section 3.3).
+- Each endpoint URL and `jwks_uri` is an absolute RFC 3986 URI; `jwks_uri` uses https. Any other value is refused as `invalidParameter`.
+- Metadata holds its parameters in one buffer: a decode, an init and an encode each make one allocation, and a parameter is read from the buffer as a string or a `List` of strings.
