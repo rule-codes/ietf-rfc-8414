@@ -1,19 +1,13 @@
 extension IETF.RFC.`8414`.Metadata {
-    protocol Sink {
+
+    protocol Sink: Output {
         var position: Int { get }
-        mutating func append(_ byte: UInt8)
         mutating func patch(at position: Int, length: Int)
         mutating func truncate(to position: Int)
     }
 }
 
-extension IETF.RFC.`8414`.Metadata.Sink {
-    mutating func append(contentsOf string: String) {
-        for byte in string.utf8 { append(byte) }
-    }
-
-    mutating func truncate(to position: Int) {}
-}
+extension Swift::Array: IETF.RFC.`8414`.Metadata.Output where Element == UInt8 {}
 
 extension Swift::Array: IETF.RFC.`8414`.Metadata.Sink where Element == UInt8 {
     var position: Int { count }

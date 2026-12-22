@@ -15,3 +15,6 @@ extension IETF.RFC.`8414`.Metadata.Endpoint {
 
     public var introspection: String? { metadata.string(.introspection) }
 }
+
+extension IETF.RFC.`8414`.Metadata.Endpoint: Swift.Equatable {}
+extension IETF.RFC.`8414`.Metadata.Endpoint: Swift.Hashable {}

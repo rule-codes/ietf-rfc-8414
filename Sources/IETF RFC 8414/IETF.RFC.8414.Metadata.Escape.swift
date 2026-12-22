@@ -5,7 +5,7 @@ extension IETF.RFC.`8414`.Metadata {
 }
 
 extension IETF.RFC.`8414`.Metadata.Escape {
-    static func unescape<S: IETF.RFC.`8414`.Metadata.Sink>(
+    static func unescape<S: IETF.RFC.`8414`.Metadata.Output>(
         _ bytes: borrowing Span<Byte>,
         _ range: Range<Int>,
         into sink: inout S
@@ -63,7 +63,7 @@ extension IETF.RFC.`8414`.Metadata.Escape {
         return value
     }
 
-    static func utf8<S: IETF.RFC.`8414`.Metadata.Sink>(_ scalar: UInt32, into sink: inout S) {
+    static func utf8<S: IETF.RFC.`8414`.Metadata.Output>(_ scalar: UInt32, into sink: inout S) {
         switch scalar {
         case ..<0x80:
             sink.append(UInt8(scalar))
@@ -85,7 +85,7 @@ extension IETF.RFC.`8414`.Metadata.Escape {
         }
     }
 
-    static func escape<S: IETF.RFC.`8414`.Metadata.Sink>(_ bytes: ArraySlice<UInt8>, into sink: inout S) {
+    static func escape<S: IETF.RFC.`8414`.Metadata.Output>(_ bytes: ArraySlice<UInt8>, into sink: inout S) {
         for byte in bytes {
             switch byte {
             case 0x22, 0x5C:

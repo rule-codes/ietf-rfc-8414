@@ -131,3 +131,82 @@ extension `IETF.RFC.8414 Tests` {
         #expect(try IETF.RFC.`8414`.Metadata(json: object) == IETF.RFC.`8414`.Metadata(decoding: Array(Self.example.utf8)))
     }
 }
+
+extension `IETF.RFC.8414 Tests` {
+    @Test
+    func `2 every parameter that was stated reads back`() throws {
+        let stated = try IETF.RFC.`8414`.Metadata(
+            issuer: "https://server.example.com",
+            endpoint: .init(
+                authorization: "https://server.example.com/authorize",
+                token: "https://server.example.com/token",
+                registration: "https://server.example.com/register",
+                revocation: "https://server.example.com/revoke",
+                introspection: "https://server.example.com/introspect"
+            ),
+            response: .init(types: ["code"], modes: ["form_post"]),
+            grants: ["client_credentials"],
+            authentication: ["private_key_jwt"],
+            challenge: ["S256"]
+        )
+        let metadata = try IETF.RFC.`8414`.Metadata(decoding: stated.encoded())
+        #expect(metadata.endpoint.authorization == "https://server.example.com/authorize")
+        #expect(metadata.endpoint.token == "https://server.example.com/token")
+        #expect(metadata.endpoint.registration == "https://server.example.com/register")
+        #expect(metadata.endpoint.revocation == "https://server.example.com/revoke")
+        #expect(metadata.endpoint.introspection == "https://server.example.com/introspect")
+        #expect(metadata.response.modes.map(Array.init) == ["form_post"])
+        #expect(metadata.grants.map(Array.init) == ["client_credentials"])
+        #expect(metadata.authentication.map(Array.init) == ["private_key_jwt"])
+        #expect(Array(metadata.challenge) == ["S256"])
+        #expect(metadata.scopes.isEmpty)
+    }
+
+    @Test
+    func `2 a list that states the default equals the default`() throws {
+        let omitted = try IETF.RFC.`8414`.Metadata(issuer: "https://server.example.com", response: .init(types: ["code"]))
+        let stated = try IETF.RFC.`8414`.Metadata(
+            issuer: "https://server.example.com",
+            response: .init(types: ["code"]),
+            grants: ["authorization_code", "implicit"]
+        )
+        #expect(stated.supported.grants == omitted.supported.grants)
+        #expect(omitted.supported.grants == omitted.supported.grants)
+        #expect(omitted.supported.grants != omitted.supported.modes)
+        #expect(omitted.supported.methods.contains("client_secret_basic"))
+        #expect(!omitted.supported.methods.contains("none"))
+        #expect(Array(omitted.challenge) == [])
+    }
+
+    @Test
+    func `2 an empty optional list is absent for scopes and present for grants`() throws {
+        let text = #"{"issuer":"https://a.example","response_types_supported":["code"],"scopes_supported":[],"grant_types_supported":[]}"#
+        let metadata = try IETF.RFC.`8414`.Metadata(decoding: Array(text.utf8))
+        #expect(metadata.scopes.isEmpty)
+        #expect(metadata.supported.grants.isEmpty)
+        let encoded = String(decoding: metadata.encoded(), as: UTF8.self)
+        #expect(!encoded.contains("scopes_supported"))
+        #expect(encoded.contains("grant_types_supported"))
+    }
+
+    @Test
+    func `3.2 a control character is written as an escape`() throws {
+        let metadata = try IETF.RFC.`8414`.Metadata(issuer: "https://server.example.com", response: .init(types: ["a\u{1F}b"]))
+        let encoded = metadata.encoded()
+        #expect(String(decoding: encoded, as: UTF8.self).contains(#"a\u001fb"#))
+        #expect(try IETF.RFC.`8414`.Metadata(decoding: encoded) == metadata)
+    }
+
+    @Test(arguments: ["https://user@[2001:db8::1]:8443", "https://[2001:db8::1]"])
+    func `2 an issuer may name an address literal and a port`(issuer: String) throws {
+        let metadata = try IETF.RFC.`8414`.Metadata(issuer: issuer, response: .init(types: ["code"]))
+        #expect(metadata.location == issuer + "/.well-known/oauth-authorization-server")
+    }
+
+    @Test(arguments: ["https:server.example.com", "https://", "https://[2001:db8::1"])
+    func `2 an issuer without a well-formed host is refused`(issuer: String) {
+        #expect(throws: IETF.RFC.`8414`.Error.self) {
+            try IETF.RFC.`8414`.Metadata(issuer: issuer, response: .init(types: ["code"]))
+        }
+    }
+}

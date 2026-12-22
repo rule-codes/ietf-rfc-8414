@@ -2,7 +2,10 @@ extension IETF.RFC.`8414`.Metadata {
     public static let suffix = "oauth-authorization-server"
 
     public var location: String {
-        Self.location(storage.span.extracting(range(.issuer) ?? 0..<0), suffix: Self.suffix) ?? ""
+        guard let issuer = range(.issuer), let location = Self.location(storage.span.extracting(issuer), suffix: Self.suffix) else {
+            preconditionFailure("Checked metadata has an issuer with a host")
+        }
+        return location
     }
 
     public static func location(of issuer: String, suffix: String = suffix) throws(IETF.RFC.`8414`.Error) -> String {

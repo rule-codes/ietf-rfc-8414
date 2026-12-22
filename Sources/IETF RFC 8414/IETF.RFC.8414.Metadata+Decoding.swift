@@ -49,7 +49,7 @@ extension IETF.RFC.`8414`.Metadata {
     }
 
     static func offset(_ position: Text.Position) -> Int {
-        Int(exactly: position) ?? 0
+        Int(bitPattern: position)
     }
 }
 

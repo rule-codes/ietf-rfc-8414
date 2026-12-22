@@ -11,3 +11,6 @@ extension IETF.RFC.`8414`.Metadata.Supported {
 
     public var methods: IETF.RFC.`8414`.Metadata.List { metadata.list(.authentication) ?? .init(default: .methods) }
 }
+
+extension IETF.RFC.`8414`.Metadata.Supported: Swift.Equatable {}
+extension IETF.RFC.`8414`.Metadata.Supported: Swift.Hashable {}

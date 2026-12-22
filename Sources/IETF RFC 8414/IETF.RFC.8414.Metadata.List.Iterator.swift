@@ -30,3 +30,5 @@ extension IETF.RFC.`8414`.Metadata.List.Iterator: Swift::IteratorProtocol {
         }
     }
 }
+
+extension IETF.RFC.`8414`.Metadata.List.Iterator: Swift.Sendable {}

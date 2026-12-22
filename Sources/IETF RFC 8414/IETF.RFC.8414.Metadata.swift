@@ -41,7 +41,10 @@ extension IETF.RFC.`8414`.Metadata {
 }
 
 extension IETF.RFC.`8414`.Metadata {
-    public var issuer: String { string(.issuer) ?? "" }
+    public var issuer: String {
+        guard let issuer = string(.issuer) else { preconditionFailure("Checked metadata has an issuer") }
+        return issuer
+    }
 
     public var jwks: String? { string(.jwks) }
 

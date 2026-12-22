@@ -3,7 +3,6 @@ extension IETF.RFC.`8414`.Metadata {
         let name: String
         var index: String.UTF8View.Index
         var isEqual = true
-        var position = 0
 
         init(name: String) {
             self.name = name
@@ -12,7 +11,7 @@ extension IETF.RFC.`8414`.Metadata {
     }
 }
 
-extension IETF.RFC.`8414`.Metadata.Match: IETF.RFC.`8414`.Metadata.Sink {
+extension IETF.RFC.`8414`.Metadata.Match: IETF.RFC.`8414`.Metadata.Output {
     var isMatch: Bool { isEqual && index == name.utf8.endIndex }
 
     mutating func append(_ byte: UInt8) {
@@ -22,6 +21,4 @@ extension IETF.RFC.`8414`.Metadata.Match: IETF.RFC.`8414`.Metadata.Sink {
         }
         index = name.utf8.index(after: index)
     }
-
-    mutating func patch(at position: Int, length: Int) {}
 }

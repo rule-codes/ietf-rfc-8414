@@ -7,6 +7,7 @@ extension IETF.RFC.`8414`.Metadata {
         let span = bytes.extracting(issuer)
         guard let shape = Shape(span) else { throw .invalidParameter("issuer", reason: "must be a URI") }
         guard shape.isHTTPS(span) else { throw .invalidParameter("issuer", reason: "must use the https scheme") }
+        guard shape.authority != nil else { throw .invalidParameter("issuer", reason: "must name a host") }
         guard shape.query == nil, shape.fragment == nil else {
             throw .invalidParameter("issuer", reason: "must have no query or fragment")
         }
