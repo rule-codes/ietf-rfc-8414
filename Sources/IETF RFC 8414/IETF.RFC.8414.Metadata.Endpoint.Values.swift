@@ -1,23 +1,12 @@
-extension IETF.RFC.`8414`.Metadata.Endpoint {
-    public struct Values: Hashable, Sendable {
-        public let authorization: String?
-        public let token: String?
-        public let registration: String?
-        public let revocation: String?
-        public let introspection: String?
+import Product_Macro
 
-        public init(
-            authorization: String? = nil,
-            token: String? = nil,
-            registration: String? = nil,
-            revocation: String? = nil,
-            introspection: String? = nil
-        ) {
-            self.authorization = authorization
-            self.token = token
-            self.registration = registration
-            self.revocation = revocation
-            self.introspection = introspection
-        }
+extension IETF.RFC.`8414`.Metadata.Endpoint {
+    @Memberwise
+    public struct Values: Hashable, Sendable {
+        @Default(nil) public let authorization: String?
+        @Default(nil) public let token: String?
+        @Default(nil) public let registration: String?
+        @Default(nil) public let revocation: String?
+        @Default(nil) public let introspection: String?
     }
 }
