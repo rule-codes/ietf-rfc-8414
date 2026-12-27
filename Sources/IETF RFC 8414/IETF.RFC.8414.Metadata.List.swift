@@ -2,12 +2,8 @@ extension IETF.RFC.`8414`.Metadata {
     public struct List: Swift::Sequence, Equatable, Sendable {
         let source: Source
 
-        init() {
-            source = .storage([], 0..<0)
-        }
-
-        init(storage: [UInt8], range: Range<Int>) {
-            source = .storage(storage, range)
+        init(storage: [UInt8], extent: IETF.RFC.`8414`.Metadata.Extent) {
+            source = .storage(storage, extent)
         }
 
         init(default list: Default) {
@@ -20,20 +16,18 @@ extension IETF.RFC.`8414`.Metadata.List {
 
     public func makeIterator() -> Iterator {
         switch source {
-        case .storage(_, let range): Iterator(source: source, index: range.lowerBound)
+        case .storage(_, let list): Iterator(source: source, index: list.start)
         case .default: Iterator(source: source, index: 0)
         }
     }
 
     public var count: Int {
         switch source {
-        case .storage(let storage, let range):
-            var index = range.lowerBound
+        case .storage(let storage, let list):
+            let bytes = storage.span
+            var index = list.start
             var count = 0
-            while index < range.upperBound {
-                index += 4 + IETF.RFC.`8414`.Metadata.Storage.length(at: index, in: storage)
-                count += 1
-            }
+            while IETF.RFC.`8414`.Metadata.Storage.next(bytes.part(0, list.end), &index) != nil { count += 1 }
             return count
 
         case .default(let list):

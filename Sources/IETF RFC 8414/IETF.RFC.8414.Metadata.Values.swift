@@ -35,22 +35,14 @@ extension IETF.RFC.`8414`.Metadata.Values {
     }
 
     static func write<S: IETF.RFC.`8414`.Metadata.Sink>(_ string: String?, _ sink: inout S) {
-        IETF.RFC.`8414`.Metadata.Storage.entry(&sink) { (sink: inout S) -> Bool in
-            guard let string else { return false }
-            sink.append(contentsOf: string)
-            return true
-        }
+        guard let string else { return IETF.RFC.`8414`.Metadata.Storage.absent(&sink) }
+        IETF.RFC.`8414`.Metadata.Storage.text(string, &sink)
     }
 
     static func write<S: IETF.RFC.`8414`.Metadata.Sink>(_ strings: [String]?, _ sink: inout S) {
-        IETF.RFC.`8414`.Metadata.Storage.entry(&sink) { (sink: inout S) -> Bool in
-            guard let strings else { return false }
-            for string in strings {
-                IETF.RFC.`8414`.Metadata.Storage.element(&sink) { (sink: inout S) in
-                    sink.append(contentsOf: string)
-                }
-            }
-            return true
-        }
+        guard let strings else { return IETF.RFC.`8414`.Metadata.Storage.absent(&sink) }
+        let header = IETF.RFC.`8414`.Metadata.Storage.header(&sink)
+        for string in strings { IETF.RFC.`8414`.Metadata.Storage.text(string, &sink) }
+        sink.patch(at: header)
     }
 }

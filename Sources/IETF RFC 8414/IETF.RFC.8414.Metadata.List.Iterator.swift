@@ -16,16 +16,14 @@ extension IETF.RFC.`8414`.Metadata.List.Iterator: Swift::IteratorProtocol {
 
     mutating func element() -> IETF.RFC.`8414`.Metadata.List.Entry? {
         switch source {
-        case .storage(let storage, let range):
-            guard index < range.upperBound else { return nil }
-            let length = IETF.RFC.`8414`.Metadata.Storage.length(at: index, in: storage)
-            let start = index + 4
-            index = start + length
-            return .bytes(storage[start..<index])
+        case .storage(let storage, let list):
+            let bytes = storage.span
+            guard let extent = IETF.RFC.`8414`.Metadata.Storage.next(bytes.part(0, list.end), &index) else { return nil }
+            return .bytes(extent.slice(of: storage))
 
         case .default(let list):
             guard index < list.count else { return nil }
-            defer { index += 1 }
+            defer { index &+= 1 }
             return .literal(list.element(index))
         }
     }

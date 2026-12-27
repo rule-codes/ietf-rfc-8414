@@ -34,27 +34,24 @@ extension IETF.RFC.`8414`.Metadata {
         var count = Storage.Count()
         values.fill(&count)
         var storage: [UInt8] = []
-        storage.reserveCapacity(count.value)
+        storage.reserveCapacity(count.position)
         values.fill(&storage)
         try self.init(checking: storage)
     }
 }
 
 extension IETF.RFC.`8414`.Metadata {
-    public var issuer: String {
-        guard let issuer = string(.issuer) else { preconditionFailure("Checked metadata has an issuer") }
-        return issuer
-    }
+    public var issuer: String { String(decoding: text(.issuer).slice(of: storage), as: UTF8.self) }
 
     public var jwks: String? { string(.jwks) }
 
-    public var scopes: List { list(.scopes) ?? List() }
+    public var scopes: List { List(storage: storage, extent: text(.scopes)) }
 
     public var grants: List? { list(.grants) }
 
     public var authentication: List? { list(.authentication) }
 
-    public var challenge: List { list(.challenge) ?? List() }
+    public var challenge: List { List(storage: storage, extent: text(.challenge)) }
 
     public var endpoint: Endpoint { Endpoint(metadata: self) }
 
@@ -64,17 +61,24 @@ extension IETF.RFC.`8414`.Metadata {
 }
 
 extension IETF.RFC.`8414`.Metadata {
-    func range(_ parameter: Parameter) -> Range<Int>? {
-        Storage.range(of: parameter.rawValue, in: storage)
+    func extent(_ parameter: Parameter) -> Extent? {
+        let bytes = storage.span
+        var index = 0
+        var before = parameter.rawValue
+        while before > 0 {
+            _ = Storage.next(bytes, &index)
+            before -= 1
+        }
+        return Storage.next(bytes, &index)
     }
 
+    func text(_ parameter: Parameter) -> Extent { extent(parameter) ?? Extent(start: 0, end: 0) }
+
     func string(_ parameter: Parameter) -> String? {
-        guard let range = range(parameter) else { return nil }
-        return String(decoding: storage[range], as: UTF8.self)
+        extent(parameter).map { String(decoding: $0.slice(of: storage), as: UTF8.self) }
     }
 
     func list(_ parameter: Parameter) -> List? {
-        guard let range = range(parameter) else { return nil }
-        return List(storage: storage, range: range)
+        extent(parameter).map { List(storage: storage, extent: $0) }
     }
 }

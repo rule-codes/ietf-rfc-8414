@@ -3,18 +3,20 @@ extension IETF.RFC.`8414`.Metadata {
         var count = Storage.Count()
         encode(&count)
         var bytes: [UInt8] = []
-        bytes.reserveCapacity(count.value)
+        bytes.reserveCapacity(count.position)
         encode(&bytes)
         return bytes
     }
 
     func encode<S: Sink>(_ sink: inout S) {
         sink.append(0x7B)
+        let bytes = storage.span
+        var index = 0
         var first = true
         var ordinal = 0
         while let parameter = Parameter(rawValue: ordinal) {
             ordinal += 1
-            guard let range = range(parameter) else { continue }
+            guard let extent = Storage.next(bytes, &index) else { continue }
             if !first { sink.append(0x2C) }
             first = false
             sink.append(0x22)
@@ -22,25 +24,19 @@ extension IETF.RFC.`8414`.Metadata {
             sink.append(0x22)
             sink.append(0x3A)
             guard parameter.isList else {
-                string(storage[range], &sink)
+                Escape.string(bytes.part(extent.start, extent.end), into: &sink)
                 continue
             }
             sink.append(0x5B)
-            var index = range.lowerBound
-            while index < range.upperBound {
-                if index > range.lowerBound { sink.append(0x2C) }
-                let start = index + 4
-                index = start + Storage.length(at: index, in: storage)
-                string(storage[start..<index], &sink)
+            let list = bytes.part(0, extent.end)
+            var position = extent.start
+            if let element = Storage.next(list, &position) { Escape.string(list.part(element.start, element.end), into: &sink) }
+            while let element = Storage.next(list, &position) {
+                sink.append(0x2C)
+                Escape.string(list.part(element.start, element.end), into: &sink)
             }
             sink.append(0x5D)
         }
         sink.append(0x7D)
-    }
-
-    func string<S: Sink>(_ bytes: ArraySlice<UInt8>, _ sink: inout S) {
-        sink.append(0x22)
-        Escape.escape(bytes, into: &sink)
-        sink.append(0x22)
     }
 }

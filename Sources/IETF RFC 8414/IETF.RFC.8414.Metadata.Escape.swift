@@ -5,88 +5,71 @@ extension IETF.RFC.`8414`.Metadata {
 }
 
 extension IETF.RFC.`8414`.Metadata.Escape {
-    static func unescape<S: IETF.RFC.`8414`.Metadata.Output>(
-        _ bytes: borrowing Span<Byte>,
-        _ range: Range<Int>,
-        into sink: inout S
-    ) {
-        var index = range.lowerBound
-        while index < range.upperBound {
+    static func unescape<S: IETF.RFC.`8414`.Metadata.Output>(_ bytes: Span<Byte>, into sink: inout S) {
+        var isEscaped = false
+        var digits = 0
+        var unit: UInt32 = 0
+        var high: UInt32?
+        for index in bytes.indices {
             let byte = bytes[index].underlying
-            guard byte == 0x5C, index + 1 < range.upperBound else {
+            if digits > 0 {
+                digits -= 1
+                unit = unit << 4 | UInt32((byte & 0x0F) &+ (byte >> 6) &* 9)
+                guard digits == 0 else { continue }
+                if let first = high, (0xDC00..<0xE000).contains(unit) {
+                    unit = 0x10000 &+ ((first & 0x3FF) << 10 | unit & 0x3FF)
+                    high = nil
+                }
+                flush(&high, into: &sink)
+                if (0xD800..<0xDC00).contains(unit) {
+                    high = unit
+                } else {
+                    append(unit, into: &sink)
+                }
+            } else if isEscaped {
+                isEscaped = false
+                if byte == 0x75 {
+                    digits = 4
+                    unit = 0
+                } else {
+                    flush(&high, into: &sink)
+                    sink.append(unescaped(byte))
+                }
+            } else if byte == 0x5C {
+                isEscaped = true
+            } else {
+                flush(&high, into: &sink)
                 sink.append(byte)
-                index += 1
-                continue
-            }
-            let escaped = bytes[index + 1].underlying
-            index += 2
-            switch escaped {
-            case 0x62: sink.append(0x08)
-            case 0x66: sink.append(0x0C)
-            case 0x6E: sink.append(0x0A)
-            case 0x72: sink.append(0x0D)
-            case 0x74: sink.append(0x09)
-
-            case 0x75:
-                var scalar = hex(bytes, index, range.upperBound)
-                index += 4
-                if (0xD800..<0xDC00).contains(scalar), index + 6 <= range.upperBound,
-                    bytes[index].underlying == 0x5C, bytes[index + 1].underlying == 0x75
-                {
-                    let low = hex(bytes, index + 2, range.upperBound)
-                    if (0xDC00..<0xE000).contains(low) {
-                        scalar = 0x10000 + ((scalar - 0xD800) << 10) + (low - 0xDC00)
-                        index += 6
-                    }
-                }
-                if (0xD800..<0xE000).contains(scalar) { scalar = 0xFFFD }
-                utf8(scalar, into: &sink)
-
-            default: sink.append(escaped)
             }
         }
+        flush(&high, into: &sink)
     }
 
-    static func hex(_ bytes: borrowing Span<Byte>, _ index: Int, _ end: Int) -> UInt32 {
-        var value: UInt32 = 0
-        for position in index..<min(index + 4, end) {
-            let byte = bytes[position].underlying
-            let digit: UInt8 =
-                switch byte {
-                case 0x30...0x39: byte - 0x30
-                case 0x41...0x46: byte - 0x37
-                case 0x61...0x66: byte - 0x57
-                default: 0
-                }
-            value = value << 4 | UInt32(digit)
-        }
-        return value
+    static func flush<S: IETF.RFC.`8414`.Metadata.Output>(_ high: inout UInt32?, into sink: inout S) {
+        guard let unit = high else { return }
+        high = nil
+        append(unit, into: &sink)
     }
 
-    static func utf8<S: IETF.RFC.`8414`.Metadata.Output>(_ scalar: UInt32, into sink: inout S) {
-        switch scalar {
-        case ..<0x80:
-            sink.append(UInt8(scalar))
+    static func append<S: IETF.RFC.`8414`.Metadata.Output>(_ scalar: UInt32, into sink: inout S) {
+        UTF8.encode(Unicode.Scalar(scalar) ?? "\u{FFFD}") { sink.append($0) }
+    }
 
-        case ..<0x800:
-            sink.append(UInt8(0xC0 | scalar >> 6))
-            sink.append(UInt8(0x80 | scalar & 0x3F))
-
-        case ..<0x10000:
-            sink.append(UInt8(0xE0 | scalar >> 12))
-            sink.append(UInt8(0x80 | scalar >> 6 & 0x3F))
-            sink.append(UInt8(0x80 | scalar & 0x3F))
-
-        default:
-            sink.append(UInt8(0xF0 | scalar >> 18))
-            sink.append(UInt8(0x80 | scalar >> 12 & 0x3F))
-            sink.append(UInt8(0x80 | scalar >> 6 & 0x3F))
-            sink.append(UInt8(0x80 | scalar & 0x3F))
+    static func unescaped(_ byte: UInt8) -> UInt8 {
+        switch byte {
+        case 0x62: 0x08
+        case 0x66: 0x0C
+        case 0x6E: 0x0A
+        case 0x72: 0x0D
+        case 0x74: 0x09
+        default: byte
         }
     }
 
-    static func escape<S: IETF.RFC.`8414`.Metadata.Output>(_ bytes: ArraySlice<UInt8>, into sink: inout S) {
-        for byte in bytes {
+    static func string<S: IETF.RFC.`8414`.Metadata.Output>(_ bytes: Span<UInt8>, into sink: inout S) {
+        sink.append(0x22)
+        for index in bytes.indices {
+            let byte = bytes[index]
             switch byte {
             case 0x22, 0x5C:
                 sink.append(0x5C)
@@ -101,9 +84,10 @@ extension IETF.RFC.`8414`.Metadata.Escape {
                 sink.append(byte)
             }
         }
+        sink.append(0x22)
     }
 
     static func digit(_ value: UInt8) -> UInt8 {
-        value < 10 ? 0x30 + value : 0x57 + value
+        value < 10 ? 0x30 + value : 0x57 &+ value
     }
 }

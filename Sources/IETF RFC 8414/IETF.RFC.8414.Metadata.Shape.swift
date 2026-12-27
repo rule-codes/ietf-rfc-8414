@@ -1,108 +1,101 @@
 extension IETF.RFC.`8414`.Metadata {
-    struct Shape {
-        let scheme: Range<Int>
-        let authority: Range<Int>?
-        let query: Range<Int>?
-        let fragment: Range<Int>?
+    struct Shape: ~Escapable {
+        let scheme: Span<UInt8>
+        let authority: Span<UInt8>?
+        let path: Span<UInt8>
+        let query: Span<UInt8>?
+        let fragment: Span<UInt8>?
+
+        @_lifetime(copy bytes)
+        init(_ bytes: Span<UInt8>) {
+            let colon = Self.count(bytes) { $0 != 0x3A }
+            scheme = bytes.part(0, colon < bytes.count ? colon : 0)
+            var rest = bytes.part(colon &+ 1, .max)
+
+            if rest.count > 1, rest[0] == 0x2F, rest[1] == 0x2F {
+                rest = rest.part(2, .max)
+                let end = Self.count(rest) { $0 != 0x2F && $0 != 0x3F && $0 != 0x23 }
+                authority = rest.part(0, end)
+                rest = rest.part(end, .max)
+            } else {
+                authority = nil
+            }
+
+            let end = Self.count(rest) { $0 != 0x3F && $0 != 0x23 }
+            path = rest.part(0, end)
+            rest = rest.part(end, .max)
+            if !rest.isEmpty, rest[0] == 0x3F {
+                let end = Self.count(rest) { $0 != 0x23 }
+                query = rest.part(1, end)
+                rest = rest.part(end, .max)
+            } else {
+                query = nil
+            }
+            fragment = rest.isEmpty ? nil : rest.part(1, .max)
+        }
     }
 }
 
 extension IETF.RFC.`8414`.Metadata.Shape {
     typealias Grammar = IETF.RFC.`3986`.Grammar
 
-    init?(_ bytes: Span<UInt8>) {
-        let end = bytes.count
-        var index = 0
-        while index < end, bytes[index] != 0x3A { index += 1 }
-        guard index > 0, index < end, Grammar.isAlpha(bytes[0]) else { return nil }
-        for position in 1..<index where !Grammar.isSchemeChar(bytes[position]) { return nil }
-        scheme = 0..<index
-        index += 1
-
-        if index + 1 < end, bytes[index] == 0x2F, bytes[index + 1] == 0x2F {
-            let start = index + 2
-            index = start
-            while index < end, bytes[index] != 0x2F, bytes[index] != 0x3F, bytes[index] != 0x23 { index += 1 }
-            guard Self.isAuthority(bytes, start..<index) else { return nil }
-            authority = start..<index
-        } else {
-            authority = nil
-        }
-
-        let path = index
-        while index < end, bytes[index] != 0x3F, bytes[index] != 0x23 { index += 1 }
-        guard Self.isValid(bytes, path..<index, { Grammar.isPchar($0) || $0 == 0x2F }) else { return nil }
-
-        if index < end, bytes[index] == 0x3F {
-            let start = index + 1
-            index = start
-            while index < end, bytes[index] != 0x23 { index += 1 }
-            guard Self.isValid(bytes, start..<index, Grammar.isQueryOrFragmentChar) else { return nil }
-            query = start..<index
-        } else {
-            query = nil
-        }
-
-        if index < end {
-            guard Self.isValid(bytes, (index + 1)..<end, Grammar.isQueryOrFragmentChar) else { return nil }
-            fragment = (index + 1)..<end
-        } else {
-            fragment = nil
-        }
+    var isHTTPS: Bool {
+        scheme.count == 5 && scheme[0] | 0x20 == 0x68 && scheme[1] | 0x20 == 0x74 && scheme[2] | 0x20 == 0x74
+            && scheme[3] | 0x20 == 0x70 && scheme[4] | 0x20 == 0x73
     }
 
-    func isHTTPS(_ bytes: Span<UInt8>) -> Bool {
-        guard scheme.count == 5 else { return false }
-        var index = 0
-        for letter in "https".utf8 {
-            guard bytes[scheme.lowerBound + index] | 0x20 == letter else { return false }
-            index += 1
-        }
+    var isValid: Bool {
+        guard !scheme.isEmpty, Grammar.isAlpha(scheme[0]), Self.count(scheme, Grammar.isSchemeChar) == scheme.count else { return false }
+        if let authority, !Self.isAuthority(authority) { return false }
+        guard Self.isValid(path, { Grammar.isPchar($0) || $0 == 0x2F }) else { return false }
+        if let query, !Self.isValid(query, Grammar.isQueryOrFragmentChar) { return false }
+        if let fragment, !Self.isValid(fragment, Grammar.isQueryOrFragmentChar) { return false }
         return true
     }
 
-    static func isValid(_ bytes: Span<UInt8>, _ range: Range<Int>, _ allowed: (UInt8) -> Bool) -> Bool {
-        var index = range.lowerBound
-        while index < range.upperBound {
-            if bytes[index] == 0x25 {
-                guard index + 2 < range.upperBound,
-                    Grammar.isHexDigit(bytes[index + 1]), Grammar.isHexDigit(bytes[index + 2])
-                else { return false }
-                index += 3
-            } else {
-                guard allowed(bytes[index]) else { return false }
-                index += 1
-            }
-        }
-        return true
+    static func count(_ bytes: Span<UInt8>, _ isInside: (UInt8) -> Bool) -> Int {
+        for index in bytes.indices where !isInside(bytes[index]) { return index }
+        return bytes.count
     }
 
-    static func isAuthority(_ bytes: Span<UInt8>, _ range: Range<Int>) -> Bool {
-        var start = range.lowerBound
-        var index = range.lowerBound
-        while index < range.upperBound {
-            if bytes[index] == 0x40 {
-                guard isValid(bytes, start..<index, Grammar.isUserinfoChar) else { return false }
-                start = index + 1
-            }
-            index += 1
-        }
-        var end = range.upperBound
-        index = end
-        while index > start {
-            index -= 1
+    static func isValid(_ bytes: Span<UInt8>, _ allowed: (UInt8) -> Bool) -> Bool {
+        var digits = 0
+        for index in bytes.indices {
             let byte = bytes[index]
-            if byte == 0x3A {
-                end = index
-                break
+            if digits > 0 {
+                guard Grammar.isHexDigit(byte) else { return false }
+                digits -= 1
+            } else if byte == 0x25 {
+                digits = 2
+            } else {
+                guard allowed(byte) else { return false }
             }
-            guard byte >= 0x30, byte <= 0x39 else { break }
         }
-        guard start < end else { return false }
-        if bytes[start] == 0x5B {
-            guard bytes[end - 1] == 0x5D else { return false }
-            return isValid(bytes, (start + 1)..<(end - 1)) { Grammar.isUnreserved($0) || Grammar.isSubDelim($0) || $0 == 0x3A }
+        return digits == 0
+    }
+
+    static func isAuthority(_ bytes: Span<UInt8>) -> Bool {
+        var host = bytes
+        var at = count(host) { $0 != 0x40 }
+        while at < host.count {
+            guard isValid(host.part(0, at), Grammar.isUserinfoChar) else { return false }
+            host = host.part(at &+ 1, .max)
+            at = count(host) { $0 != 0x40 }
         }
-        return isValid(bytes, start..<end, Grammar.isRegNameChar)
+        host = host.part(0, port(host))
+        guard !host.isEmpty else { return false }
+        guard host[0] == 0x5B else { return isValid(host, Grammar.isRegNameChar) }
+        let literal = host.part(1, .max)
+        let end = count(literal) { $0 != 0x5D }
+        guard literal.part(end, .max).count == 1 else { return false }
+        return isValid(literal.part(0, end)) { Grammar.isUnreserved($0) || Grammar.isSubDelim($0) || $0 == 0x3A }
+    }
+
+    static func port(_ host: Span<UInt8>) -> Int {
+        var end = host.count
+        for index in host.indices where !(0x30...0x39).contains(host[index]) {
+            end = host[index] == 0x3A ? index : host.count
+        }
+        return end
     }
 }

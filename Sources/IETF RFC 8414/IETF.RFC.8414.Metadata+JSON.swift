@@ -3,7 +3,7 @@ extension IETF.RFC.`8414`.Metadata {
         var count = Storage.Count()
         try Self.fill(&count, object)
         var storage: [UInt8] = []
-        storage.reserveCapacity(count.value)
+        storage.reserveCapacity(count.position)
         try Self.fill(&storage, object)
         try self.init(checking: storage)
     }
@@ -12,27 +12,32 @@ extension IETF.RFC.`8414`.Metadata {
         var ordinal = 0
         while let parameter = Parameter(rawValue: ordinal) {
             ordinal += 1
-            try Storage.entry(&sink) { (sink: inout S) throws(IETF.RFC.`8414`.Error) -> Bool in
-                guard let value = object[parameter.name], !value.isNull else { return false }
-                guard parameter.isList else {
-                    guard let string = value.string else {
-                        throw .invalidParameter(parameter.name, reason: "must be a JSON string")
-                    }
-                    sink.append(contentsOf: string)
-                    return true
+            guard let value = object[parameter.name], !value.isNull else {
+                Storage.absent(&sink)
+                continue
+            }
+            guard parameter.isList else {
+                guard let string = value.string else {
+                    throw .invalidParameter(parameter.name, reason: "must be a JSON string")
                 }
-                guard let array = value.array else {
+                Storage.text(string, &sink)
+                continue
+            }
+            guard let array = value.array else {
+                throw .invalidParameter(parameter.name, reason: "must be a JSON array of strings")
+            }
+            if array.isEmpty, parameter.isEmptyAbsent {
+                Storage.absent(&sink)
+                continue
+            }
+            let header = Storage.header(&sink)
+            for element in array {
+                guard let string = element.string else {
                     throw .invalidParameter(parameter.name, reason: "must be a JSON array of strings")
                 }
-                if array.isEmpty { return !parameter.isEmptyAbsent }
-                for element in array {
-                    guard let string = element.string else {
-                        throw .invalidParameter(parameter.name, reason: "must be a JSON array of strings")
-                    }
-                    Storage.element(&sink) { (sink: inout S) in sink.append(contentsOf: string) }
-                }
-                return true
+                Storage.text(string, &sink)
             }
+            sink.patch(at: header)
         }
     }
 }
