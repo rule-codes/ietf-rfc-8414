@@ -261,17 +261,18 @@ extension `IETF.RFC.8414 Tests` {
         (#"\u0041\u007F\u0080\u07ff\u0800\uFFFF"#, "A\u{7F}\u{80}\u{7FF}\u{800}\u{FFFF}"),
         (#"\uD7FF\uE000\uabCD"#, "\u{D7FF}\u{E000}\u{ABCD}"),
         (#"\uD800\uDC00\uDBFF\uDFFF\ud83d\ude00"#, "\u{10000}\u{10FFFF}\u{1F600}"),
-        (#"\uD800"#, "\u{FFFD}"),
-        (#"\uD800x\uDBFF\n"#, "\u{FFFD}x\u{FFFD}\n"),
-        (#"\uD800\u0041"#, "\u{FFFD}A"),
-        (#"\uD800\uD83D\uDE00"#, "\u{FFFD}\u{1F600}"),
-        (#"\uDC00\uDFFFx"#, "\u{FFFD}\u{FFFD}x"),
-        (#"\uD800\uE000"#, "\u{FFFD}\u{E000}"),
         ("", ""),
     ])
     func `3.2 an escape reads as the character it names`(text: String, expected: String) throws {
         let metadata = try Self.metadata(#","grant_types_supported":["\#(text)","end"]"#)
         #expect(metadata.grants.map(Array.init) == [expected, "end"])
+    }
+
+    @Test(arguments: [#"\uD800"#, #"\uD800x\uDBFF\n"#, #"\uD800\u0041"#, #"\uD800\uD83D\uDE00"#, #"\uDC00\uDFFFx"#, #"\uD800\uE000"#])
+    func `3.2 an unpaired surrogate is refused`(text: String) {
+        let error = #expect(throws: IETF.RFC.`8414`.Error.self) { try Self.metadata(#","grant_types_supported":["\#(text)","end"]"#) }
+        let isSyntax = if case .invalidJSON = error { true } else { false }
+        #expect(isSyntax)
     }
 
     @Test
@@ -309,7 +310,11 @@ extension `IETF.RFC.8414 Tests` {
         }
     }
 
-    @Test(arguments: ["", "{1:2}", #"{"a" 1}"#, #"{"a":"#, #"{"a":}"#, #"{"a":1 "b":2}"#, #"{"a":1]"#, "{} 1", #"{"a":"\x"}"#, #"{"a":1,}"#])
+    @Test(arguments: [
+        "", "{1:2}", #"{"a" 1}"#, #"{"a":"#, #"{"a":}"#, #"{"a":1 "b":2}"#, #"{"a":1]"#, "{} 1", #"{"a":"\x"}"#, #"{"a":1,}"#,
+        #"{"grant_types_supported":["a" "b"]}"#, #"{"grant_types_supported":["a",]}"#, #"{"grant_types_supported":[,"a"]}"#,
+        #"{"grant_types_supported":["a":"b"]}"#, #"{"grant_types_supported":[x]}"#, #"{"grant_types_supported":["a"x]}"#,
+    ])
     func `3.2 text that is not JSON is refused as such`(text: String) throws {
         let error = #expect(throws: IETF.RFC.`8414`.Error.self) { try IETF.RFC.`8414`.Metadata(decoding: Array(text.utf8)) }
         let isSyntax = if case .invalidJSON = error { true } else { false }
@@ -328,13 +333,6 @@ extension `IETF.RFC.8414 Tests` {
         let error = IETF.RFC.`8414`.Error.invalidParameter("grant_types_supported", reason: "must be a JSON array of strings")
         #expect(throws: error) { try Self.metadata(#","grant_types_supported":"# + value) }
         #expect(throws: error) { try IETF.RFC.`8414`.Metadata(json: Self.object(#","grant_types_supported":"# + value)) }
-    }
-
-    @Test(arguments: [#"["a" "b"]"#, #"["a",]"#, #"[,"a"]"#, #"["a":"b"]"#, "[x]", #"["a"x]"#])
-    func `2 a list parameter that is not JSON is refused`(value: String) {
-        #expect(throws: IETF.RFC.`8414`.Error.invalidParameter("grant_types_supported", reason: "must be a JSON array of strings")) {
-            try Self.metadata(#","grant_types_supported":"# + value)
-        }
     }
 
     @Test

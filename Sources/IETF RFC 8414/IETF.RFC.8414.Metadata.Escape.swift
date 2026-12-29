@@ -16,14 +16,11 @@ extension IETF.RFC.`8414`.Metadata.Escape {
                 digits -= 1
                 unit = unit << 4 | UInt32((byte & 0x0F) &+ (byte >> 6) &* 9)
                 guard digits == 0 else { continue }
-                if let first = high, (0xDC00..<0xE000).contains(unit) {
-                    unit = 0x10000 &+ ((first & 0x3FF) << 10 | unit & 0x3FF)
-                    high = nil
-                }
-                flush(&high, into: &sink)
                 if (0xD800..<0xDC00).contains(unit) {
                     high = unit
                 } else {
+                    if let first = high { unit = 0x10000 &+ ((first & 0x3FF) << 10 | unit & 0x3FF) }
+                    high = nil
                     append(unit, into: &sink)
                 }
             } else if isEscaped {
@@ -32,23 +29,14 @@ extension IETF.RFC.`8414`.Metadata.Escape {
                     digits = 4
                     unit = 0
                 } else {
-                    flush(&high, into: &sink)
                     sink.append(unescaped(byte))
                 }
             } else if byte == 0x5C {
                 isEscaped = true
             } else {
-                flush(&high, into: &sink)
                 sink.append(byte)
             }
         }
-        flush(&high, into: &sink)
-    }
-
-    static func flush<S: IETF.RFC.`8414`.Metadata.Output>(_ high: inout UInt32?, into sink: inout S) {
-        guard let unit = high else { return }
-        high = nil
-        append(unit, into: &sink)
     }
 
     static func append<S: IETF.RFC.`8414`.Metadata.Output>(_ scalar: UInt32, into sink: inout S) {
