@@ -1,24 +1,10 @@
 [
   {
     "place": "Sources/IETF RFC 8414/IETF.RFC.8414.Metadata.Sink.swift patch index",
-    "digest": "3df241d1d8506b86-7f495426e215e5e0",
+    "digest": "3df241d1d8506b86-e78c110260219b6a",
     "claim": "safe",
     "reason": "Every header is the position that Storage.header took from sink.position before it appended eight bytes, and a sink only grows, so header + offset for an offset in 0..<8 is below count.",
-    "writer": 9952
-  },
-  {
-    "place": "Sources/IETF RFC 8414/Span+Part.swift part index",
-    "digest": "13005457808b4a55-7f495426e215e5e0",
-    "claim": "safe",
-    "reason": "Span.extracting(first:) takes every length from 0 and gives the whole span where the length is larger. max(end, 0) in this line is never below 0.",
-    "writer": 9952
-  },
-  {
-    "place": "Sources/IETF RFC 8414/Span+Part.swift part index",
-    "digest": "965145e79f4ed0ca-7f495426e215e5e0",
-    "claim": "safe",
-    "reason": "Span.extracting(droppingFirst:) takes every length from 0 and gives an empty span where the length is larger. max(start, 0) in this line is never below 0.",
-    "writer": 9952
+    "writer": 11720
   },
   {
     "place": "Sources/IETF RFC 8414/IETF.RFC.8414.Metadata+Decoding.swift IETF.RFC.`8414`.Metadata.decode call",
