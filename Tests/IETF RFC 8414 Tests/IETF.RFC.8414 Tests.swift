@@ -126,7 +126,7 @@ extension `IETF.RFC.8414 Tests` {
 
     @Test
     func `2 a JSON object reads to the same metadata as its text`() throws {
-        let value = try IETF.RFC.`8259`.Decode.parse(Array(Self.example.utf8).map { Byte(bitPattern: $0) })
+        let value = try IETF.RFC.`8259`.Decode.parse([Byte](utf8: Self.example))
         let object = try #require(value.object)
         #expect(try IETF.RFC.`8414`.Metadata(json: object) == IETF.RFC.`8414`.Metadata(decoding: Array(Self.example.utf8)))
     }
@@ -218,7 +218,7 @@ extension `IETF.RFC.8414 Tests` {
 
     static func object(_ members: String) throws -> IETF.RFC.`8259`.Object {
         let text = #"{"issuer":"https://a.example","response_types_supported":["code"]"# + members + "}"
-        return try #require(try IETF.RFC.`8259`.Decode.parse(Array(text.utf8).map { Byte(bitPattern: $0) }).object)
+        return try #require(try IETF.RFC.`8259`.Decode.parse([Byte](bitPatterns: text.utf8)).object)
     }
 
     @Test
